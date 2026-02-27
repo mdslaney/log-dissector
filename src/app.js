@@ -1,5 +1,5 @@
 /**
- * WxCC Debug Log Viewer — Application entry point.
+ * Log Dissector — Application entry point.
  *
  * Imports all services, utilities, and web components so they self-register,
  * then bootstraps the application by restoring persisted state.
@@ -77,7 +77,7 @@ function init() {
     NoteStore.loadFromObject(notes);
   }
 
-  console.log('%c[WxCC Log Viewer]%c Initialized', 'color:#2196F3;font-weight:bold', 'color:inherit');
+  console.log('%c[Log Dissector]%c Initialized', 'color:#2196F3;font-weight:bold', 'color:inherit');
 }
 
 // Run when DOM is ready
