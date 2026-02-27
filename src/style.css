@@ -1,8 +1,136 @@
-html {
-  color-scheme: light dark;
-  font-family: system-ui;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* ===== CSS Custom Properties / Theme System ===== */
+:root {
+  /* Light theme (default) */
+  --color-bg: #f5f5f5;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f0f0f0;
+  --color-text: #1a1a1a;
+  --color-text-secondary: #555555;
+  --color-text-muted: #888888;
+  --color-border: #d4d4d4;
+  --color-border-light: #e8e8e8;
+  --color-accent: #0078d4;
+  --color-accent-hover: #106ebe;
+  --color-danger: #d13438;
+  --color-danger-hover: #a4262c;
+  --color-success: #107c10;
+  --color-warning: #ffb900;
+
+  /* Note indicator */
+  --color-note-indicator: #f0ad4e;
+  --color-note-bg: #fff8e1;
+
+  /* Table */
+  --color-row-hover: rgba(0, 120, 212, 0.06);
+  --color-row-alt: rgba(0, 0, 0, 0.02);
+  --color-header-bg: #e8e8e8;
+  --table-row-alt: #f7f7f7;
+
+  /* JSON syntax */
+  --json-key: #881280;
+  --json-string: #1a7f37;
+  --json-number: #0550ae;
+  --json-bool: #6f42c1;
+  --json-null: #888888;
+  --json-bracket: #555555;
+
+  /* Sizing */
+  --font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --row-height: 66px;
+  --minimap-width: 24px;
+  --toolbar-height: 48px;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.18);
+
+  /* Scrollbar */
+  --scrollbar-size: 10px;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(0, 0, 0, 0.2);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] {
+  --color-bg: #1e1e2e;
+  --color-surface: #2a2a3c;
+  --color-surface-alt: #33334a;
+  --color-text: #e0e0e0;
+  --color-text-secondary: #b0b0b0;
+  --color-text-muted: #707070;
+  --color-border: #444460;
+  --color-border-light: #3a3a52;
+  --color-accent: #4fc3f7;
+  --color-accent-hover: #29b6f6;
+  --color-danger: #ef5350;
+  --color-danger-hover: #e53935;
+  --color-success: #66bb6a;
+  --color-warning: #ffa726;
+
+  --color-note-indicator: #f0ad4e;
+  --color-note-bg: #3d3520;
+
+  --color-row-hover: rgba(79, 195, 247, 0.08);
+  --color-row-alt: rgba(255, 255, 255, 0.02);
+  --color-header-bg: #33334a;
+  --table-row-alt: #2f2f42;
+
+  --json-key: #c792ea;
+  --json-string: #c3e88d;
+  --json-number: #f78c6c;
+  --json-bool: #ffcb6b;
+  --json-null: #707070;
+  --json-bracket: #89ddff;
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.35);
+}
+
+/* ===== Global Reset ===== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
   height: 100%;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== Scrollbar Styling ===== */
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
