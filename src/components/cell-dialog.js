@@ -67,6 +67,32 @@ template.innerHTML = `
     background: var(--color-surface-alt);
     color: var(--color-text);
   }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .nav-btn {
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-size: 14px;
+    padding: 3px 8px;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+  }
+  .nav-btn:hover:not(:disabled) {
+    background: var(--color-surface-alt);
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+  .nav-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
   .content {
     flex: 1;
     overflow-y: auto;
@@ -277,7 +303,13 @@ template.innerHTML = `
           <button class="vt-json" title="JSON View">JSON</button>
         </div>
       </div>
-      <button class="close-btn" title="Close">✕</button>
+      <div class="header-right">
+        <button class="nav-btn" id="nav-left" title="Previous column (←)">◀</button>
+        <button class="nav-btn" id="nav-prev" title="Previous row (↑)">▲</button>
+        <button class="nav-btn" id="nav-next" title="Next row (↓)">▼</button>
+        <button class="nav-btn" id="nav-right" title="Next column (→)">▶</button>
+        <button class="close-btn" title="Close">✕</button>
+      </div>
     </div>
     <div class="content"></div>
     <div class="note-section">
@@ -310,10 +342,18 @@ class CellDialog extends HTMLElement {
     this._colNameEl = this.shadowRoot.querySelector('.col-name');
     this._textarea = this.shadowRoot.querySelector('textarea');
     this._closeBtn = this.shadowRoot.querySelector('.close-btn');
+    this._navPrev = this.shadowRoot.getElementById('nav-prev');
+    this._navNext = this.shadowRoot.getElementById('nav-next');
+    this._navLeft = this.shadowRoot.getElementById('nav-left');
+    this._navRight = this.shadowRoot.getElementById('nav-right');
     this._vtTable = this.shadowRoot.querySelector('.vt-table');
     this._vtJson = this.shadowRoot.querySelector('.vt-json');
 
     this._closeBtn.addEventListener('click', () => this.close());
+    this._navPrev.addEventListener('click', () => this._navigateRow(-1));
+    this._navNext.addEventListener('click', () => this._navigateRow(1));
+    this._navLeft.addEventListener('click', () => this._navigateCol(-1));
+    this._navRight.addEventListener('click', () => this._navigateCol(1));
     this._backdrop.addEventListener('click', (e) => {
       if (e.target === this._backdrop) this.close();
     });
@@ -350,8 +390,21 @@ class CellDialog extends HTMLElement {
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.classList.contains('open')) {
+      if (!this.classList.contains('open')) return;
+      if (e.key === 'Escape') {
         this.close();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        this._navigateRow(-1);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        this._navigateRow(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this._navigateCol(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        this._navigateCol(1);
       }
     });
 
@@ -378,6 +431,48 @@ class CellDialog extends HTMLElement {
     this._textarea.value = note || '';
 
     this.classList.add('open');
+
+    // Highlight the row in the table and update nav button states
+    EventBus.emit('scroll-to-row', rowIndex);
+    this._updateNavButtons();
+  }
+
+  _navigateRow(direction) {
+    if (this._rowIndex === null || !this._column) return;
+    const indices = StateManager.filteredRowIndices;
+    const currentPos = indices.indexOf(this._rowIndex);
+    if (currentPos < 0) return;
+    const newPos = currentPos + direction;
+    if (newPos < 0 || newPos >= indices.length) return;
+    const newRowIndex = indices[newPos];
+    const row = StateManager.rows[newRowIndex];
+    const value = row ? (row[this._column] || '') : '';
+    this.open({ rowIndex: newRowIndex, column: this._column, value });
+  }
+
+  _navigateCol(direction) {
+    if (this._rowIndex === null || !this._column) return;
+    const cols = StateManager.visibleColumns;
+    const currentIdx = cols.indexOf(this._column);
+    if (currentIdx < 0) return;
+    const newIdx = currentIdx + direction;
+    if (newIdx < 0 || newIdx >= cols.length) return;
+    const newCol = cols[newIdx];
+    const row = StateManager.rows[this._rowIndex];
+    const value = row ? (row[newCol] || '') : '';
+    this.open({ rowIndex: this._rowIndex, column: newCol, value });
+  }
+
+  _updateNavButtons() {
+    const indices = StateManager.filteredRowIndices;
+    const currentPos = indices.indexOf(this._rowIndex);
+    this._navPrev.disabled = currentPos <= 0;
+    this._navNext.disabled = currentPos < 0 || currentPos >= indices.length - 1;
+
+    const cols = StateManager.visibleColumns;
+    const colIdx = cols.indexOf(this._column);
+    this._navLeft.disabled = colIdx <= 0;
+    this._navRight.disabled = colIdx < 0 || colIdx >= cols.length - 1;
   }
 
   close() {

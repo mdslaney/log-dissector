@@ -39,6 +39,7 @@ import './components/row-filter-dialog.js';
 import './components/mini-map.js';
 import './components/watch-panel.js';
 import './components/ladder-panel.js';
+import './components/bookmark-panel.js';
 
 /* ── Bootstrap ── */
 function init() {
@@ -69,6 +70,11 @@ function init() {
   const filters = Persistence.loadFilters();
   if (filters.length) {
     StateManager.filterRules = filters;
+  }
+
+  const bookmarks = Persistence.loadBookmarks();
+  if (bookmarks.length) {
+    StateManager.bookmarks = new Set(bookmarks);
   }
 
   // 3. Restore notes

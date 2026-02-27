@@ -110,6 +110,12 @@ template.innerHTML = `
     background: var(--color-row-selected, rgba(33,150,243,0.10)) !important;
     box-shadow: inset 3px 0 0 var(--color-accent);
   }
+  tr.data-row.bookmarked {
+    box-shadow: inset 4px 0 0 #ff9800;
+  }
+  tr.data-row.selected.bookmarked {
+    box-shadow: inset 4px 0 0 #ff9800, inset 7px 0 0 var(--color-accent);
+  }
   tr.data-row:nth-child(even) {
     background: var(--color-row-alt);
   }
@@ -226,6 +232,7 @@ template.innerHTML = `
     border-bottom: 1px solid var(--color-border-light);
     vertical-align: top;
     font-family: var(--font-mono);
+    position: relative;
   }
   .row-num .rel-time {
     display: block;
@@ -234,6 +241,36 @@ template.innerHTML = `
     opacity: 0.55;
     margin-top: 1px;
     white-space: nowrap;
+  }
+  .row-num .bookmark-btn {
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .row-num .bookmark-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+  tr.data-row:hover .row-num .bookmark-btn {
+    opacity: 0.5;
+  }
+  tr.data-row:hover .row-num .bookmark-btn:hover {
+    opacity: 1;
+  }
+  .row-num .bookmark-btn.active {
+    opacity: 1;
   }
   th.row-num {
     cursor: pointer !important;
@@ -346,6 +383,7 @@ class LogTable extends HTMLElement {
     EventBus.on('search-changed', () => this._onDataChanged());
     EventBus.on('highlights-changed', () => { this._lastRenderStart = -1; this._renderVisibleRows(); });
     EventBus.on('notes-changed', () => { this._lastRenderStart = -1; this._renderVisibleRows(); });
+    EventBus.on('bookmarks-changed', () => { this._lastRenderStart = -1; this._renderVisibleRows(); });
     EventBus.on('scroll-to-row', (rowIdx) => this._scrollToRow(rowIdx));
     EventBus.on('filter-mode-changed', () => this._onDataChanged());
     EventBus.on('sort-changed', () => { this._buildHeader(); });
@@ -566,9 +604,14 @@ class LogTable extends HTMLElement {
       const row = rows[rowIdx];
       if (!row) continue;
 
-      html += `<tr class="data-row" data-row="${rowIdx}">`;
+      const isBookmarked = StateManager.isBookmarked(rowIdx);
+      html += `<tr class="data-row${isBookmarked ? ' bookmarked' : ''}" data-row="${rowIdx}">`;
       const relTimeHtml = this._getRelTimeHtml(rowIdx);
-      html += `<td class="row-num">${rowIdx + 1}${relTimeHtml}</td>`;
+      const bmSvg = isBookmarked
+        ? '<svg viewBox="0 0 24 24" fill="#ff9800" stroke="#ff9800" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="#ff9800" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
+      const bmBtn = `<button class="bookmark-btn${isBookmarked ? ' active' : ''}" data-bmrow="${rowIdx}" title="${isBookmarked ? 'Remove bookmark' : 'Bookmark this row'}">${bmSvg}</button>`;
+      html += `<td class="row-num">${bmBtn}${rowIdx + 1}${relTimeHtml}</td>`;
 
       for (const col of cols) {
         const val = row[col] || '';
@@ -654,9 +697,20 @@ class LogTable extends HTMLElement {
       });
     });
 
+    // Attach click handlers for bookmark buttons
+    this._tbody.querySelectorAll('.bookmark-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const rowIdx = parseInt(btn.dataset.bmrow, 10);
+        StateManager.toggleBookmark(rowIdx);
+        Persistence.saveBookmarks(StateManager.bookmarks);
+      });
+    });
+
     // Attach click handlers for row number cells
     this._tbody.querySelectorAll('td.row-num').forEach(td => {
       td.addEventListener('click', (e) => {
+        if (e.target.closest('.bookmark-btn')) return;
         const tr = td.closest('tr');
         const rowIdx = parseInt(tr.dataset.row, 10);
         this._selectRow(rowIdx);

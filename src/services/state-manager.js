@@ -19,6 +19,7 @@ class StateManagerClass {
     /** @type {boolean} */ this.highlightOnlyMode = false;
     /** @type {'asc'|'desc'|null} */ this.sortOrder = null;
     /** @type {Object[]} */ this.filterRules = [];
+    /** @type {Set<number>} */ this.bookmarks = new Set();
   }
 
   setFileData(headers, rows, fileName) {
@@ -134,6 +135,34 @@ class StateManagerClass {
     EventBus.emit('filters-changed', this.filterRules);
   }
 
+  toggleBookmark(rowIdx) {
+    if (this.bookmarks.has(rowIdx)) {
+      this.bookmarks.delete(rowIdx);
+    } else {
+      this.bookmarks.add(rowIdx);
+    }
+    EventBus.emit('bookmarks-changed', this.bookmarks);
+  }
+
+  removeBookmark(rowIdx) {
+    this.bookmarks.delete(rowIdx);
+    EventBus.emit('bookmarks-changed', this.bookmarks);
+  }
+
+  setBookmarks(indices) {
+    this.bookmarks = new Set(indices);
+    EventBus.emit('bookmarks-changed', this.bookmarks);
+  }
+
+  clearBookmarks() {
+    this.bookmarks.clear();
+    EventBus.emit('bookmarks-changed', this.bookmarks);
+  }
+
+  isBookmarked(rowIdx) {
+    return this.bookmarks.has(rowIdx);
+  }
+
   reset() {
     this.rows = [];
     this.headers = [];
@@ -147,6 +176,7 @@ class StateManagerClass {
     this.highlightOnlyMode = false;
     this.sortOrder = null;
     this.filterRules = [];
+    this.bookmarks = new Set();
     EventBus.emit('state-cleared');
   }
 }

@@ -9,6 +9,7 @@ const KEYS = {
   watches: KEY_PREFIX + 'watches',
   columnWidths: KEY_PREFIX + 'columnWidths',
   filters: KEY_PREFIX + 'filters',
+  bookmarks: KEY_PREFIX + 'bookmarks',
 };
 
 function safeParse(json, fallback) {
@@ -73,6 +74,14 @@ export const Persistence = {
     return safeParse(localStorage.getItem(KEYS.filters), []);
   },
 
+  saveBookmarks(bookmarks) {
+    localStorage.setItem(KEYS.bookmarks, JSON.stringify([...bookmarks]));
+  },
+
+  loadBookmarks() {
+    return safeParse(localStorage.getItem(KEYS.bookmarks), []);
+  },
+
   /**
    * Export current config as a downloadable .logview.json file.
    */
@@ -91,7 +100,8 @@ export const Persistence = {
         label: w.label,
         color: w.color
       })),
-      filters: stateManager.filterRules
+      filters: stateManager.filterRules,
+      bookmarks: [...stateManager.bookmarks]
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -141,6 +151,10 @@ export const Persistence = {
     if (config.filters) {
       stateManager.setFilterRules(config.filters);
       this.saveFilters(config.filters);
+    }
+    if (config.bookmarks) {
+      stateManager.setBookmarks(config.bookmarks);
+      this.saveBookmarks(config.bookmarks);
     }
     return config.fileName || '';
   },

@@ -75,6 +75,7 @@ class MiniMap extends HTMLElement {
     EventBus.on('highlights-changed', () => this._scheduleRender());
     EventBus.on('notes-changed', () => this._scheduleRender());
     EventBus.on('watch-timelines-updated', () => this._scheduleRender());
+    EventBus.on('bookmarks-changed', () => this._scheduleRender());
     EventBus.on('table-scroll', (info) => this._updateViewport(info));
 
     // Resize observer
@@ -146,6 +147,29 @@ class MiniMap extends HTMLElement {
       this._ctx.beginPath();
       this._ctx.arc(canvasW / 2, y, 3, 0, Math.PI * 2);
       this._ctx.fill();
+    }
+
+    // Draw bookmark marks
+    const bookmarks = StateManager.bookmarks;
+    if (bookmarks.size > 0) {
+      this._ctx.fillStyle = '#ff9800';
+      for (const rowIdx of bookmarks) {
+        const displayIdx = indices.indexOf(rowIdx);
+        if (displayIdx < 0) continue;
+        const y = rowToY(displayIdx);
+        // Small bookmark flag on the right edge
+        const flagW = 6;
+        const flagH = 8;
+        const fx = canvasW - flagW - 1;
+        this._ctx.beginPath();
+        this._ctx.moveTo(fx, y - flagH / 2);
+        this._ctx.lineTo(fx + flagW, y - flagH / 2);
+        this._ctx.lineTo(fx + flagW, y + flagH / 2);
+        this._ctx.lineTo(fx + flagW / 2, y + flagH / 2 - 2);
+        this._ctx.lineTo(fx, y + flagH / 2);
+        this._ctx.closePath();
+        this._ctx.fill();
+      }
     }
 
     // Draw watch change marks (per-watch colors)

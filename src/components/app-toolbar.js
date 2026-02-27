@@ -77,11 +77,12 @@ template.innerHTML = `
   <span class="row-count"></span>
   <div class="separator"></div>
   <column-selector></column-selector>
-  <highlight-manager></highlight-manager>
   <filter-manager></filter-manager>
+  <highlight-manager></highlight-manager>
   <button class="btn" id="toggle-hl-only" title="Show Only Highlighted Rows">🔦 Highlighted Only</button>
   <button class="btn" id="toggle-watches" title="Toggle Watch Panel">👁 Watches</button>
   <button class="btn" id="toggle-ladder" title="Toggle Ladder Panel">🪜 Ladder</button>
+  <button class="btn" id="toggle-bookmarks" title="Toggle Bookmarks Panel">🔖 Bookmarks</button>
   <div class="spacer"></div>
   <button class="btn" id="export-btn" title="Export Config">⬇ Export</button>
   <button class="btn" id="import-btn" title="Import Config">⬆ Import</button>
@@ -172,6 +173,10 @@ class AppToolbar extends HTMLElement {
 
     this.shadowRoot.getElementById('toggle-ladder').addEventListener('click', () => {
       EventBus.emit('toggle-ladder-panel');
+    });
+
+    this.shadowRoot.getElementById('toggle-bookmarks').addEventListener('click', () => {
+      EventBus.emit('toggle-bookmark-panel');
     });
 
     this._hlOnlyBtn = this.shadowRoot.getElementById('toggle-hl-only');

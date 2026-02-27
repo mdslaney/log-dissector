@@ -1,76 +1,63 @@
 import { StateManager } from './state-manager.js';
 
 /**
- * Fuzzy search engine — case-insensitive subsequence matching.
+ * Search engine — literal substring or /regex/flags matching across all columns.
  */
 export const SearchEngine = {
   /**
-   * Filter rows by fuzzy query. Returns array of matching original row indices,
-   * sorted by match quality.
+   * Parse a query string. If it looks like /pattern/flags, treat as regex.
+   * Otherwise treat as a case-insensitive literal substring.
+   * @param {string} query
+   * @returns {{ regex: RegExp|null, literal: string }}
+   */
+  _parseQuery(query) {
+    const m = query.match(/^\/(.+)\/([gimsuy]*)$/);
+    if (m) {
+      try {
+        // Always add case-insensitive unless user explicitly provided flags
+        return { regex: new RegExp(m[1], m[2] || 'i'), literal: '' };
+      } catch {
+        // Invalid regex — fall through to literal
+      }
+    }
+    return { regex: null, literal: query.toLowerCase() };
+  },
+
+  /**
+   * Filter rows by literal substring or regex. Returns matching original row
+   * indices in their original order.
    * @param {string} query
    * @param {Object[]} rows
    * @returns {number[]}
    */
-  fuzzyFilter(query, rows) {
+  filter(query, rows) {
     if (!query || query.trim() === '') {
       return rows.map((_, i) => i);
     }
 
-    const q = query.toLowerCase();
+    const { regex, literal } = this._parseQuery(query.trim());
     const results = [];
+    const headers = StateManager.headers;
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      // Concatenate visible column values
-      let text = '';
-      for (const col of StateManager.visibleColumns) {
+      let matched = false;
+
+      for (const col of headers) {
         const val = row[col];
-        if (val) text += val + ' ';
-      }
-      // Also check all columns for broader matching
-      if (!text.trim()) {
-        text = Object.values(row).filter(Boolean).join(' ');
-      }
+        if (!val) continue;
 
-      const score = this._fuzzyScore(q, text.toLowerCase());
-      if (score >= 0) {
-        results.push({ index: i, score });
-      }
-    }
-
-    // Sort by best score (lowest = best)
-    results.sort((a, b) => a.score - b.score);
-    return results.map(r => r.index);
-  },
-
-  /**
-   * Returns a score >= 0 if query is a subsequence of text, -1 otherwise.
-   * Lower score = better match (fewer gaps).
-   * @param {string} query - lowercased
-   * @param {string} text - lowercased
-   * @returns {number}
-   */
-  _fuzzyScore(query, text) {
-    let qi = 0;
-    let gaps = 0;
-    let lastMatchPos = -1;
-
-    for (let ti = 0; ti < text.length && qi < query.length; ti++) {
-      if (text[ti] === query[qi]) {
-        if (lastMatchPos >= 0) {
-          gaps += ti - lastMatchPos - 1;
+        if (regex) {
+          regex.lastIndex = 0;
+          if (regex.test(val)) { matched = true; break; }
+        } else {
+          if (val.toLowerCase().includes(literal)) { matched = true; break; }
         }
-        lastMatchPos = ti;
-        qi++;
       }
+
+      if (matched) results.push(i);
     }
 
-    // All query chars must be matched
-    if (qi < query.length) return -1;
-
-    // Bonus for exact substring match
-    if (text.includes(query)) return 0;
-
-    return gaps + 1;
+    return results;
   }
 };

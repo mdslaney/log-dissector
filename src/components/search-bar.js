@@ -64,7 +64,7 @@ template.innerHTML = `
 </style>
 <div class="search-wrapper">
   <span class="icon">🔍</span>
-  <input type="text" placeholder="Fuzzy search logs..." spellcheck="false">
+  <input type="text" placeholder="Search logs... (use /regex/flags for regex)" spellcheck="false">
   <button class="clear" title="Clear search">✕</button>
 </div>
 `;
@@ -100,6 +100,7 @@ class SearchBar extends HTMLElement {
     EventBus.on('filter-mode-changed', () => this._performSearch());
     EventBus.on('sort-changed', () => this._performSearch());
     EventBus.on('filters-changed', () => this._performSearch());
+    EventBus.on('file-loaded', () => this._performSearch());
   }
 
   _performSearch() {
@@ -109,7 +110,7 @@ class SearchBar extends HTMLElement {
     if (!query) {
       indices = StateManager.rows.map((_, i) => i);
     } else {
-      indices = SearchEngine.fuzzyFilter(query, StateManager.rows);
+      indices = SearchEngine.filter(query, StateManager.rows);
     }
 
     // Apply highlight-only filtering

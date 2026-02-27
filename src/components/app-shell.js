@@ -57,6 +57,7 @@ template.innerHTML = `
     </div>
     <div class="side-panels">
       <ladder-panel></ladder-panel>
+      <bookmark-panel></bookmark-panel>
       <watch-panel></watch-panel>
       <mini-map></mini-map>
     </div>
