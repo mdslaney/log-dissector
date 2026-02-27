@@ -129,7 +129,7 @@ class SearchBar extends HTMLElement {
     }
 
     // Apply include/exclude filter rules
-    indices = FilterEngine.applyFilters(indices, StateManager.rows, StateManager.filterRules);
+    indices = FilterEngine.applyFilters(indices, StateManager.rows, StateManager.filterTree);
 
     // Apply sort order
     if (StateManager.sortOrder === 'desc') {

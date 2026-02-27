@@ -67,9 +67,9 @@ function init() {
     StateManager.watchConfigs = watches;
   }
 
-  const filters = Persistence.loadFilters();
-  if (filters.length) {
-    StateManager.filterRules = filters;
+  const filterTree = Persistence.loadFilters();
+  if (filterTree && filterTree.children && filterTree.children.length > 0) {
+    StateManager.filterTree = filterTree;
   }
 
   const bookmarks = Persistence.loadBookmarks();

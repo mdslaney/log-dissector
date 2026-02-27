@@ -1,4 +1,5 @@
 import { EventBus } from './event-bus.js';
+import { FilterEngine } from './filter-engine.js';
 
 const KEY_PREFIX = 'logview:';
 const KEYS = {
@@ -66,12 +67,23 @@ export const Persistence = {
     return safeParse(localStorage.getItem(KEYS.columnWidths), {});
   },
 
-  saveFilters(rules) {
-    localStorage.setItem(KEYS.filters, JSON.stringify(rules));
+  saveFilters(tree) {
+    localStorage.setItem(KEYS.filters, JSON.stringify(tree));
   },
 
   loadFilters() {
-    return safeParse(localStorage.getItem(KEYS.filters), []);
+    const raw = safeParse(localStorage.getItem(KEYS.filters), null);
+    // Migration: old format was a flat array of rules
+    if (Array.isArray(raw)) {
+      const tree = FilterEngine.migrateFromFlatRules(raw);
+      // Persist the migrated tree so migration only happens once
+      this.saveFilters(tree);
+      return tree;
+    }
+    // Valid tree
+    if (raw && raw.type === 'group') return raw;
+    // Default empty
+    return FilterEngine.createRootGroup();
   },
 
   saveBookmarks(bookmarks) {
@@ -100,7 +112,7 @@ export const Persistence = {
         label: w.label,
         color: w.color
       })),
-      filters: stateManager.filterRules,
+      filters: stateManager.filterTree,
       bookmarks: [...stateManager.bookmarks]
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -149,8 +161,12 @@ export const Persistence = {
       this.saveWatches(watches);
     }
     if (config.filters) {
-      stateManager.setFilterRules(config.filters);
-      this.saveFilters(config.filters);
+      // Handle both old flat-array and new tree formats
+      const tree = Array.isArray(config.filters)
+        ? FilterEngine.migrateFromFlatRules(config.filters)
+        : (config.filters.type === 'group' ? config.filters : FilterEngine.createRootGroup());
+      stateManager.setFilterTree(tree);
+      this.saveFilters(tree);
     }
     if (config.bookmarks) {
       stateManager.setBookmarks(config.bookmarks);

@@ -1,39 +1,63 @@
 /**
- * Filter Engine — evaluates include/exclude rules against row data.
+ * Filter Engine — evaluates a tree-structured filter against row data.
  *
- * Each rule has: { id, column, operator, value, mode }
- *   column   : header name to test
- *   operator : 'equals'|'contains'|'starts-with'|'ends-with'|'not-equals'|'is-empty'|'not-empty'|'regex'
- *   value    : comparison string (ignored for is-empty/not-empty)
- *   mode     : 'include' | 'exclude'
+ * The filter tree is a recursive structure of groups and rules:
+ *
+ *   Group: { id, type:'group', combinator:'AND'|'OR'|'XOR', negate:boolean, children:[], enabled }
+ *   Rule:  { id, type:'rule', column, operator, value, enabled }
+ *
+ * Groups combine their children using the combinator. The `negate` flag inverts
+ * the group result, enabling NOT logic.
+ *
+ * Example:
+ *   AND (root)
+ *   ├─ rule: _time contains "12:00"
+ *   ├─ OR group
+ *   │  ├─ rule: _raw contains "ERROR"
+ *   │  └─ rule: _raw contains "WARN"
+ *   └─ NOT-AND group  (negate=true)
+ *      └─ rule: source equals "healthcheck"
  */
+
+let _uidCounter = 0;
+function _uid() {
+  return 'f' + (++_uidCounter) + '_' + Math.random().toString(36).slice(2, 8);
+}
+
 export const FilterEngine = {
 
-  /** All supported operators */
+  /* ── Operators ─────────────────────────────────────────────── */
+
   OPERATORS: [
-    { value: 'equals',      label: 'Equals' },
-    { value: 'not-equals',  label: 'Does Not Equal' },
-    { value: 'contains',    label: 'Contains' },
-    { value: 'not-contains',label: 'Does Not Contain' },
-    { value: 'starts-with', label: 'Starts With' },
-    { value: 'ends-with',   label: 'Ends With' },
-    { value: 'is-empty',    label: 'Is Empty' },
-    { value: 'not-empty',   label: 'Is Not Empty' },
-    { value: 'regex',       label: 'Regex Match' },
+    { value: 'equals',       label: 'Equals' },
+    { value: 'not-equals',   label: 'Does Not Equal' },
+    { value: 'contains',     label: 'Contains' },
+    { value: 'not-contains', label: 'Does Not Contain' },
+    { value: 'starts-with',  label: 'Starts With' },
+    { value: 'ends-with',    label: 'Ends With' },
+    { value: 'is-empty',     label: 'Is Empty' },
+    { value: 'not-empty',    label: 'Is Not Empty' },
+    { value: 'regex',        label: 'Regex Match' },
   ],
 
+  /* ── Combinators ───────────────────────────────────────────── */
+
+  COMBINATORS: [
+    { value: 'AND', label: 'AND', desc: 'All conditions must match' },
+    { value: 'OR',  label: 'OR',  desc: 'At least one condition must match' },
+    { value: 'XOR', label: 'XOR', desc: 'Exactly one condition must match' },
+  ],
+
+  /* ── Cell-level test ───────────────────────────────────────── */
+
   /**
-   * Test whether a single cell value matches an operator + comparison value.
-   * @param {string} cellValue
-   * @param {string} operator
-   * @param {string} compareValue
-   * @returns {boolean}
+   * Test a single cell value against an operator and comparison value.
    */
   _test(cellValue, operator, compareValue) {
     const cell = cellValue || '';
-    const cmp = compareValue || '';
+    const cmp  = compareValue || '';
     const cellLower = cell.toLowerCase();
-    const cmpLower = cmp.toLowerCase();
+    const cmpLower  = cmp.toLowerCase();
 
     switch (operator) {
       case 'equals':       return cellLower === cmpLower;
@@ -51,53 +75,202 @@ export const FilterEngine = {
     }
   },
 
+  /* ── Tree evaluation ───────────────────────────────────────── */
+
   /**
-   * Apply filter rules to an array of row indices.
-   * Rules are evaluated in order:
-   *   - 'include' rules: row must match at least one include rule (if any include rules exist)
-   *   - 'exclude' rules: row must NOT match any exclude rule
-   * If there are no include rules, all rows pass the include check.
-   *
-   * @param {number[]} indices - input row indices
-   * @param {Object[]} rows - all rows
-   * @param {Object[]} rules - filter rules
-   * @returns {number[]} - filtered row indices
+   * Evaluate a single node (rule or group) against one row object.
+   * Disabled nodes always return true (pass-through).
    */
-  applyFilters(indices, rows, rules) {
-    if (!rules || rules.length === 0) return indices;
+  _evaluateNode(node, row) {
+    if (!node || node.enabled === false) return true;
 
-    const activeRules = rules.filter(r => r.enabled !== false);
-    if (activeRules.length === 0) return indices;
+    if (node.type === 'rule') {
+      const val = row[node.column] || '';
+      return this._test(val, node.operator, node.value);
+    }
 
-    const includeRules = activeRules.filter(r => r.mode === 'include');
-    const excludeRules = activeRules.filter(r => r.mode === 'exclude');
+    if (node.type === 'group') {
+      const active = (node.children || []).filter(c => c.enabled !== false);
+      if (active.length === 0) return true;           // empty group = pass
 
-    return indices.filter(rowIdx => {
-      const row = rows[rowIdx];
-      if (!row) return false;
-
-      // Exclude check: if row matches ANY exclude rule, drop it
-      for (const rule of excludeRules) {
-        const val = row[rule.column] || '';
-        if (this._test(val, rule.operator, rule.value)) {
-          return false;
-        }
-      }
-
-      // Include check: if there are include rules, row must match AT LEAST one
-      if (includeRules.length > 0) {
-        let matched = false;
-        for (const rule of includeRules) {
-          const val = row[rule.column] || '';
-          if (this._test(val, rule.operator, rule.value)) {
-            matched = true;
-            break;
+      let result;
+      switch (node.combinator) {
+        case 'AND':
+          result = active.every(c => this._evaluateNode(c, row));
+          break;
+        case 'OR':
+          result = active.some(c => this._evaluateNode(c, row));
+          break;
+        case 'XOR': {
+          let trueCount = 0;
+          for (const c of active) {
+            if (this._evaluateNode(c, row)) trueCount++;
           }
+          result = trueCount === 1;
+          break;
         }
-        if (!matched) return false;
+        default:
+          result = true;
       }
+      return node.negate ? !result : result;
+    }
 
-      return true;
+    return true;
+  },
+
+  /**
+   * Apply the filter tree to an array of row indices.
+   *
+   * @param {number[]} indices  – input row indices
+   * @param {Object[]} rows     – full row array
+   * @param {Object}   filterTree – root group node
+   * @returns {number[]}
+   */
+  applyFilters(indices, rows, filterTree) {
+    if (!filterTree || filterTree.type !== 'group') return indices;
+    if (filterTree.enabled === false) return indices;
+    const active = (filterTree.children || []).filter(c => c.enabled !== false);
+    if (active.length === 0) return indices;
+
+    return indices.filter(i => {
+      const row = rows[i];
+      return row ? this._evaluateNode(filterTree, row) : false;
     });
-  }
+  },
+
+  /* ── Factory helpers ───────────────────────────────────────── */
+
+  /** Create the default empty root group. */
+  createRootGroup() {
+    return { id: 'root', type: 'group', combinator: 'AND', negate: false, children: [], enabled: true };
+  },
+
+  /** Create a new child group. */
+  createGroup(combinator = 'AND') {
+    return { id: _uid(), type: 'group', combinator, negate: false, children: [], enabled: true };
+  },
+
+  /** Create a new rule. */
+  createRule(column = '', operator = 'contains', value = '') {
+    return { id: _uid(), type: 'rule', column, operator, value, enabled: true };
+  },
+
+  /* ── Tree traversal / mutation helpers ─────────────────────── */
+
+  /** Deep-find a node by id. Returns null if not found. */
+  findNode(tree, id) {
+    if (!tree) return null;
+    if (tree.id === id) return tree;
+    if (tree.children) {
+      for (const child of tree.children) {
+        const found = this.findNode(child, id);
+        if (found) return found;
+      }
+    }
+    return null;
+  },
+
+  /** Find the parent group of a node with given id. Returns null for root. */
+  findParent(tree, id) {
+    if (!tree || !tree.children) return null;
+    for (const child of tree.children) {
+      if (child.id === id) return tree;
+      const found = this.findParent(child, id);
+      if (found) return found;
+    }
+    return null;
+  },
+
+  /** Remove a node by id from the tree. Returns true if removed. */
+  removeNode(tree, id) {
+    if (!tree || !tree.children) return false;
+    const idx = tree.children.findIndex(c => c.id === id);
+    if (idx !== -1) {
+      tree.children.splice(idx, 1);
+      return true;
+    }
+    for (const child of tree.children) {
+      if (this.removeNode(child, id)) return true;
+    }
+    return false;
+  },
+
+  /** Update properties of a node by id. */
+  updateNode(tree, id, updates) {
+    const node = this.findNode(tree, id);
+    if (node) Object.assign(node, updates);
+    return !!node;
+  },
+
+  /** Add a child to a group identified by groupId. */
+  addChild(tree, groupId, child) {
+    const parent = this.findNode(tree, groupId);
+    if (parent && parent.type === 'group') {
+      parent.children.push(child);
+      return true;
+    }
+    return false;
+  },
+
+  /** Count enabled rules (recursively) in the tree. */
+  countActiveRules(node) {
+    if (!node || node.enabled === false) return 0;
+    if (node.type === 'rule') return 1;
+    if (node.type === 'group') {
+      return (node.children || []).reduce((sum, c) => sum + this.countActiveRules(c), 0);
+    }
+    return 0;
+  },
+
+  /** Deep clone the tree (JSON round-trip). */
+  cloneTree(tree) {
+    return JSON.parse(JSON.stringify(tree));
+  },
+
+  /* ── Migration from old flat rules ─────────────────────────── */
+
+  /**
+   * Convert legacy flat rules (array of {id, column, operator, value, mode, enabled})
+   * into the new tree format.
+   */
+  migrateFromFlatRules(rules) {
+    const root = this.createRootGroup();
+    if (!Array.isArray(rules) || rules.length === 0) return root;
+
+    const includes = rules.filter(r => r.mode === 'include');
+    const excludes = rules.filter(r => r.mode === 'exclude');
+
+    // Old include rules were OR'd together
+    if (includes.length === 1) {
+      root.children.push({
+        id: includes[0].id || _uid(), type: 'rule',
+        column: includes[0].column, operator: includes[0].operator,
+        value: includes[0].value, enabled: includes[0].enabled !== false
+      });
+    } else if (includes.length > 1) {
+      const orGroup = this.createGroup('OR');
+      for (const r of includes) {
+        orGroup.children.push({
+          id: r.id || _uid(), type: 'rule',
+          column: r.column, operator: r.operator,
+          value: r.value, enabled: r.enabled !== false
+        });
+      }
+      root.children.push(orGroup);
+    }
+
+    // Old exclude rules each become NOT(rule)
+    for (const r of excludes) {
+      const notGroup = this.createGroup('AND');
+      notGroup.negate = true;
+      notGroup.children.push({
+        id: r.id || _uid(), type: 'rule',
+        column: r.column, operator: r.operator,
+        value: r.value, enabled: r.enabled !== false
+      });
+      root.children.push(notGroup);
+    }
+
+    return root;
+  },
 };

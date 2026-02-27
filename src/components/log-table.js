@@ -1,6 +1,7 @@
 import { EventBus } from '../services/event-bus.js';
 import { StateManager } from '../services/state-manager.js';
 import { HighlightEngine } from '../services/highlight-engine.js';
+import { FilterEngine } from '../services/filter-engine.js';
 import { WatchEngine } from '../services/watch-engine.js';
 import { NoteStore } from '../services/note-store.js';
 import { Persistence } from '../services/persistence.js';
@@ -685,15 +686,12 @@ class LogTable extends HTMLElement {
         e.stopPropagation();
         const col = btn.dataset.excol;
         const val = btn.dataset.exval;
-        StateManager.addFilterRule({
-          id: uid(),
-          column: col,
-          operator: 'equals',
-          value: val,
-          mode: 'exclude',
-          enabled: true
-        });
-        Persistence.saveFilters(StateManager.filterRules);
+        const rule = FilterEngine.createRule(col, 'equals', val);
+        const notGroup = FilterEngine.createGroup('AND');
+        notGroup.negate = true;
+        notGroup.children.push(rule);
+        StateManager.addFilterNode(notGroup, 'root');
+        Persistence.saveFilters(StateManager.filterTree);
       });
     });
 

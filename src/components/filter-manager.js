@@ -3,7 +3,6 @@ import { StateManager } from '../services/state-manager.js';
 import { FilterEngine } from '../services/filter-engine.js';
 import { Persistence } from '../services/persistence.js';
 import { uid } from '../utils/dom-utils.js';
-import { escapeHtml } from '../utils/dom-utils.js';
 
 const template = document.createElement('template');
 template.innerHTML = `
@@ -12,6 +11,8 @@ template.innerHTML = `
     display: inline-block;
     position: relative;
   }
+
+  /* ── Toggle button ────────────────────────────────── */
   .btn {
     display: inline-flex;
     align-items: center;
@@ -47,17 +48,17 @@ template.innerHTML = `
     min-width: 16px;
     text-align: center;
   }
-  .badge.visible {
-    display: inline-block;
-  }
+  .badge.visible { display: inline-block; }
+
+  /* ── Dropdown panel ───────────────────────────────── */
   .dropdown {
     display: none;
     position: absolute;
     top: 100%;
     left: 0;
     z-index: 100;
-    width: 420px;
-    max-height: 500px;
+    width: 660px;
+    max-height: 560px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
@@ -65,90 +66,136 @@ template.innerHTML = `
     overflow: hidden;
     flex-direction: column;
   }
-  .dropdown.open {
-    display: flex;
-  }
-  .rules-list {
-    max-height: 320px;
+  .dropdown.open { display: flex; }
+
+  .tree-container {
+    flex: 1;
     overflow-y: auto;
-    padding: 8px;
+    padding: 10px;
+    min-height: 60px;
   }
+
+  /* ── Group node ───────────────────────────────────── */
+  .group {
+    border-left: 2px solid var(--color-accent);
+    padding-left: 10px;
+    margin-bottom: 4px;
+  }
+  .group.root-group {
+    border-left: none;
+    padding-left: 0;
+  }
+  .group.negate > .group-header {
+    border-left-color: var(--color-danger, #e57373);
+  }
+  .group.negate {
+    border-left-color: var(--color-danger, #e57373);
+  }
+  .group.disabled-node {
+    opacity: 0.45;
+  }
+
+  .group-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 0;
+    flex-wrap: wrap;
+  }
+  .group-header select {
+    padding: 3px 4px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .group-header select:focus {
+    border-color: var(--color-accent);
+    outline: none;
+  }
+
+  .not-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    user-select: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-text-muted);
+    transition: all 0.15s;
+  }
+  .not-toggle:hover {
+    background: rgba(229,115,115,0.1);
+    color: var(--color-danger, #e57373);
+  }
+  .not-toggle.active {
+    background: rgba(229,115,115,0.15);
+    color: var(--color-danger, #e57373);
+    border-color: var(--color-danger, #e57373);
+  }
+
+  .group-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .group-actions button, .rule .icon-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 2px 5px;
+    color: var(--color-text-muted);
+    border-radius: var(--radius-sm);
+    transition: background 0.1s, color 0.1s;
+  }
+  .group-actions button:hover, .rule .icon-btn:hover {
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+  }
+  .group-actions .delete-btn:hover, .rule .delete-btn:hover {
+    color: var(--color-danger, #e57373);
+  }
+
+  .add-btn-sm {
+    font-size: 10px !important;
+    padding: 2px 7px !important;
+    border: 1px solid var(--color-border) !important;
+    background: var(--color-surface) !important;
+    color: var(--color-text) !important;
+  }
+  .add-btn-sm:hover {
+    border-color: var(--color-accent) !important;
+    color: var(--color-accent) !important;
+  }
+
+  .group-children {
+    padding-left: 4px;
+  }
+
+  /* ── Rule node ────────────────────────────────────── */
   .rule {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-    margin-bottom: 4px;
-    background: var(--color-surface-alt);
+    gap: 4px;
+    padding: 3px 0;
+    margin-bottom: 2px;
     font-size: 11px;
   }
-  .rule .mode-badge {
-    font-size: 9px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    font-weight: 700;
-    text-transform: uppercase;
-    flex-shrink: 0;
-  }
-  .mode-badge.exclude {
-    background: rgba(229,115,115,0.15);
-    color: var(--color-danger, #e57373);
-  }
-  .mode-badge.include {
-    background: rgba(100,181,246,0.15);
-    color: var(--color-accent);
-  }
-  .rule .desc {
-    flex: 1;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--color-text);
-  }
-  .rule .toggle-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    font-size: 14px;
-    padding: 0 2px;
-    color: var(--color-text-muted);
-    flex-shrink: 0;
-  }
-  .rule .toggle-btn:hover {
-    color: var(--color-text);
-  }
-  .rule .delete-btn {
-    background: none;
-    border: none;
-    color: var(--color-text-muted);
-    cursor: pointer;
-    font-size: 14px;
-    padding: 0 2px;
-    flex-shrink: 0;
-  }
-  .rule .delete-btn:hover {
-    color: var(--color-danger);
-  }
-  .rule.disabled {
+  .rule.disabled-node {
     opacity: 0.45;
   }
-  .add-form {
-    padding: 10px;
-    border-top: 1px solid var(--color-border-light);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .add-form .form-row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .add-form select, .add-form input[type="text"] {
-    padding: 5px 6px;
+  .rule select, .rule input[type="text"] {
+    padding: 3px 5px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
@@ -156,81 +203,54 @@ template.innerHTML = `
     font-size: 11px;
     box-sizing: border-box;
   }
-  .add-form select:focus, .add-form input[type="text"]:focus {
+  .rule select:focus, .rule input[type="text"]:focus {
     border-color: var(--color-accent);
     outline: none;
   }
-  .add-form .col-select { flex: 1; }
-  .add-form .op-select { width: 130px; }
-  .add-form .mode-select { width: 90px; }
-  .add-form .val-input { flex: 1; font-family: var(--font-mono); }
-  .add-form .add-btn {
-    padding: 5px 14px;
-    background: var(--color-accent);
-    color: #fff;
-    border: none;
-    border-radius: var(--radius-sm);
-    font-size: 11px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .add-form .add-btn:hover {
-    background: var(--color-accent-hover);
-  }
-  .error {
-    color: var(--color-danger);
-    font-size: 11px;
-    display: none;
-  }
-  .error.visible {
-    display: block;
-  }
-  .empty {
-    padding: 12px;
-    text-align: center;
-    color: var(--color-text-muted);
-    font-size: 12px;
-  }
-  .clear-all {
+  .rule .col-select { width: 130px; }
+  .rule .op-select  { width: 130px; }
+  .rule .val-input  { flex: 1; min-width: 80px; font-family: var(--font-mono); font-size: 10px; }
+
+  /* ── Footer ───────────────────────────────────────── */
+  .dropdown-footer {
     padding: 6px 10px;
     border-top: 1px solid var(--color-border-light);
-    text-align: right;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     flex-shrink: 0;
   }
-  .clear-all button {
+  .dropdown-footer button {
     background: none;
     border: none;
-    color: var(--color-danger, #e57373);
     font-size: 11px;
     cursor: pointer;
     padding: 3px 8px;
   }
-  .clear-all button:hover {
-    text-decoration: underline;
+  .clear-btn {
+    color: var(--color-danger, #e57373);
+  }
+  .clear-btn:hover { text-decoration: underline; }
+  .enable-toggle-btn {
+    color: var(--color-text-muted);
+  }
+  .enable-toggle-btn:hover { color: var(--color-text); }
+
+  .empty {
+    padding: 16px 12px;
+    text-align: center;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 1.5;
   }
 </style>
+
 <button class="btn" id="toggle">🔽 Filters <span class="badge"></span></button>
 <div class="dropdown">
-  <div class="rules-list"></div>
-  <div class="add-form">
-    <div class="form-row">
-      <select class="mode-select" id="mode-select">
-        <option value="exclude">Exclude</option>
-        <option value="include">Include</option>
-      </select>
-      <select class="col-select" id="col-select">
-        <option value="">Column...</option>
-      </select>
-    </div>
-    <div class="form-row">
-      <select class="op-select" id="op-select"></select>
-      <input type="text" class="val-input" id="val-input" placeholder="Value...">
-      <button class="add-btn" id="add-btn">Add</button>
-    </div>
-    <div class="error" id="error-msg"></div>
-  </div>
-  <div class="clear-all" id="clear-all-section" style="display:none">
-    <button id="clear-all-btn">Clear All Filters</button>
+  <div class="tree-container" id="tree-container"></div>
+  <div class="dropdown-footer" id="footer" style="display:none">
+    <button class="enable-toggle-btn" id="toggle-all-btn" title="Enable / disable all filters">⏻ Toggle All</button>
+    <button class="clear-btn" id="clear-all-btn">Clear All</button>
   </div>
 </div>
 `;
@@ -244,26 +264,13 @@ class FilterManager extends HTMLElement {
   }
 
   connectedCallback() {
-    this._toggleBtn = this.shadowRoot.getElementById('toggle');
-    this._badge = this.shadowRoot.querySelector('.badge');
-    this._dropdown = this.shadowRoot.querySelector('.dropdown');
-    this._rulesList = this.shadowRoot.querySelector('.rules-list');
-    this._modeSelect = this.shadowRoot.getElementById('mode-select');
-    this._colSelect = this.shadowRoot.getElementById('col-select');
-    this._opSelect = this.shadowRoot.getElementById('op-select');
-    this._valInput = this.shadowRoot.getElementById('val-input');
-    this._addBtn = this.shadowRoot.getElementById('add-btn');
-    this._errorMsg = this.shadowRoot.getElementById('error-msg');
-    this._clearAllSection = this.shadowRoot.getElementById('clear-all-section');
+    this._toggleBtn   = this.shadowRoot.getElementById('toggle');
+    this._badge       = this.shadowRoot.querySelector('.badge');
+    this._dropdown    = this.shadowRoot.querySelector('.dropdown');
+    this._treeCont    = this.shadowRoot.getElementById('tree-container');
+    this._footer      = this.shadowRoot.getElementById('footer');
     this._clearAllBtn = this.shadowRoot.getElementById('clear-all-btn');
-
-    // Populate operator select
-    for (const op of FilterEngine.OPERATORS) {
-      const opt = document.createElement('option');
-      opt.value = op.value;
-      opt.textContent = op.label;
-      this._opSelect.appendChild(opt);
-    }
+    this._toggleAllBtn = this.shadowRoot.getElementById('toggle-all-btn');
 
     // Toggle dropdown
     this._toggleBtn.addEventListener('click', (e) => {
@@ -280,94 +287,35 @@ class FilterManager extends HTMLElement {
       }
     });
 
-    // Show/hide value input based on operator
-    this._opSelect.addEventListener('change', () => {
-      const op = this._opSelect.value;
-      const hidden = op === 'is-empty' || op === 'not-empty';
-      this._valInput.style.display = hidden ? 'none' : '';
-    });
-
-    this._addBtn.addEventListener('click', () => this._addRule());
-    this._valInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this._addRule();
-    });
-
     this._clearAllBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      StateManager.setFilterRules([]);
-      Persistence.saveFilters([]);
+      StateManager.setFilterTree(FilterEngine.createRootGroup());
+      Persistence.saveFilters(StateManager.filterTree);
     });
 
-    EventBus.on('filters-changed', () => this._renderRules());
-    EventBus.on('file-loaded', () => { this._buildColumnOptions(); this._renderRules(); });
-
-    this._buildColumnOptions();
-    this._renderRules();
-  }
-
-  _buildColumnOptions() {
-    this._colSelect.innerHTML = '<option value="">Column...</option>';
-    for (const h of StateManager.headers) {
-      const opt = document.createElement('option');
-      opt.value = h;
-      opt.textContent = h;
-      this._colSelect.appendChild(opt);
-    }
-  }
-
-  _addRule() {
-    const column = this._colSelect.value;
-    const operator = this._opSelect.value;
-    const mode = this._modeSelect.value;
-    const value = this._valInput.value;
-
-    if (!column) {
-      this._showError('Select a column');
-      return;
-    }
-
-    const needsVal = operator !== 'is-empty' && operator !== 'not-empty';
-    if (needsVal && !value.trim()) {
-      this._showError('Enter a value');
-      return;
-    }
-
-    // Validate regex
-    if (operator === 'regex') {
-      try { new RegExp(value); }
-      catch (err) {
-        this._showError(`Invalid regex: ${err.message}`);
-        return;
-      }
-    }
-
-    this._errorMsg.classList.remove('visible');
-
-    StateManager.addFilterRule({
-      id: uid(),
-      column,
-      operator,
-      value: needsVal ? value : '',
-      mode,
-      enabled: true
+    this._toggleAllBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tree = StateManager.filterTree;
+      tree.enabled = !tree.enabled;
+      StateManager.setFilterTree(tree);
+      Persistence.saveFilters(StateManager.filterTree);
     });
-    Persistence.saveFilters(StateManager.filterRules);
 
-    this._valInput.value = '';
+    EventBus.on('filters-changed', () => this._render());
+    EventBus.on('file-loaded', () => this._render());
+
+    this._render();
   }
 
-  _showError(msg) {
-    this._errorMsg.textContent = msg;
-    this._errorMsg.classList.add('visible');
-  }
+  /* ── Render ──────────────────────────────────────── */
 
-  _renderRules() {
-    const rules = StateManager.filterRules;
+  _render() {
+    const tree = StateManager.filterTree;
+    const activeCount = FilterEngine.countActiveRules(tree);
 
-    // Update badge
-    const active = rules.filter(r => r.enabled !== false).length;
-    if (active > 0) {
-      this._badge.textContent = active;
+    // Badge
+    if (activeCount > 0 && tree.enabled !== false) {
+      this._badge.textContent = activeCount;
       this._badge.classList.add('visible');
       this._toggleBtn.classList.add('active');
     } else {
@@ -375,67 +323,242 @@ class FilterManager extends HTMLElement {
       this._toggleBtn.classList.remove('active');
     }
 
-    // Clear-all section
-    this._clearAllSection.style.display = rules.length > 0 ? '' : 'none';
+    // Footer
+    const hasChildren = tree.children && tree.children.length > 0;
+    this._footer.style.display = hasChildren ? '' : 'none';
+    this._toggleAllBtn.textContent = tree.enabled === false ? '⏻ Enable All' : '⏻ Disable All';
 
-    if (rules.length === 0) {
-      this._rulesList.innerHTML = '<div class="empty">No filter rules. Add one below or right-click a row # to filter by value.</div>';
+    // Tree
+    this._treeCont.innerHTML = '';
+    if (!hasChildren) {
+      this._treeCont.innerHTML = '<div class="empty">No filter rules.<br>Click <b>+ Rule</b> to add one, or right-click a row # to filter by value.</div>';
+      // Add a quick "add first rule" button area
+      const rootControls = this._buildGroupHeader(tree, true);
+      this._treeCont.appendChild(rootControls);
       return;
     }
 
-    this._rulesList.innerHTML = '';
-    for (const rule of rules) {
-      const div = document.createElement('div');
-      div.className = 'rule' + (rule.enabled === false ? ' disabled' : '');
+    const groupEl = this._buildGroup(tree, true);
+    this._treeCont.appendChild(groupEl);
+  }
 
-      // Mode badge
-      const modeBadge = document.createElement('span');
-      modeBadge.className = `mode-badge ${rule.mode}`;
-      modeBadge.textContent = rule.mode;
-      div.appendChild(modeBadge);
+  /* ── Build group DOM ─────────────────────────────── */
 
-      // Description
-      const desc = document.createElement('span');
-      desc.className = 'desc';
-      const opLabel = FilterEngine.OPERATORS.find(o => o.value === rule.operator)?.label || rule.operator;
-      const valPart = (rule.operator === 'is-empty' || rule.operator === 'not-empty')
-        ? ''
-        : ` "${this._truncate(rule.value, 25)}"`;
-      desc.textContent = `${rule.column} ${opLabel}${valPart}`;
-      desc.title = `${rule.column} ${opLabel} ${rule.value}`;
-      div.appendChild(desc);
+  _buildGroup(group, isRoot = false) {
+    const div = document.createElement('div');
+    div.className = 'group' + (isRoot ? ' root-group' : '') + (group.negate ? ' negate' : '') + (group.enabled === false ? ' disabled-node' : '');
+    div.dataset.id = group.id;
 
-      // Toggle enable/disable
+    // Header
+    const header = this._buildGroupHeader(group, isRoot);
+    div.appendChild(header);
+
+    // Children
+    const childrenDiv = document.createElement('div');
+    childrenDiv.className = 'group-children';
+    for (const child of (group.children || [])) {
+      if (child.type === 'group') {
+        childrenDiv.appendChild(this._buildGroup(child, false));
+      } else if (child.type === 'rule') {
+        childrenDiv.appendChild(this._buildRule(child));
+      }
+    }
+    div.appendChild(childrenDiv);
+
+    return div;
+  }
+
+  _buildGroupHeader(group, isRoot) {
+    const header = document.createElement('div');
+    header.className = 'group-header';
+
+    // NOT toggle
+    const notBtn = document.createElement('button');
+    notBtn.className = 'not-toggle' + (group.negate ? ' active' : '');
+    notBtn.textContent = 'NOT';
+    notBtn.title = group.negate ? 'Remove NOT (inversion)' : 'Negate this group (NOT)';
+    notBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      StateManager.updateFilterNode(group.id, { negate: !group.negate });
+      Persistence.saveFilters(StateManager.filterTree);
+    });
+    header.appendChild(notBtn);
+
+    // Combinator select
+    const combSel = document.createElement('select');
+    combSel.title = 'Logical combinator for this group';
+    for (const c of FilterEngine.COMBINATORS) {
+      const opt = document.createElement('option');
+      opt.value = c.value;
+      opt.textContent = c.label;
+      if (c.value === group.combinator) opt.selected = true;
+      combSel.appendChild(opt);
+    }
+    combSel.addEventListener('change', (e) => {
+      e.stopPropagation();
+      StateManager.updateFilterNode(group.id, { combinator: combSel.value });
+      Persistence.saveFilters(StateManager.filterTree);
+    });
+    header.appendChild(combSel);
+
+    // + Rule
+    const addRuleBtn = document.createElement('button');
+    addRuleBtn.className = 'add-btn-sm';
+    addRuleBtn.textContent = '+ Rule';
+    addRuleBtn.title = 'Add a filter rule to this group';
+    addRuleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const defaultCol = StateManager.headers[0] || '';
+      const rule = FilterEngine.createRule(defaultCol, 'contains', '');
+      StateManager.addFilterNode(rule, group.id);
+      Persistence.saveFilters(StateManager.filterTree);
+    });
+    header.appendChild(addRuleBtn);
+
+    // + Group
+    const addGroupBtn = document.createElement('button');
+    addGroupBtn.className = 'add-btn-sm';
+    addGroupBtn.textContent = '+ Group';
+    addGroupBtn.title = 'Add a nested group';
+    addGroupBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const newGroup = FilterEngine.createGroup('OR');
+      StateManager.addFilterNode(newGroup, group.id);
+      Persistence.saveFilters(StateManager.filterTree);
+    });
+    header.appendChild(addGroupBtn);
+
+    // Spacer
+    const actions = document.createElement('span');
+    actions.className = 'group-actions';
+
+    if (!isRoot) {
+      // Enable/disable
       const toggleBtn = document.createElement('button');
-      toggleBtn.className = 'toggle-btn';
-      toggleBtn.textContent = rule.enabled === false ? '○' : '●';
-      toggleBtn.title = rule.enabled === false ? 'Enable rule' : 'Disable rule';
+      toggleBtn.textContent = group.enabled === false ? '○' : '●';
+      toggleBtn.title = group.enabled === false ? 'Enable group' : 'Disable group';
       toggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        StateManager.updateFilterRule(rule.id, { enabled: !(rule.enabled !== false) });
-        Persistence.saveFilters(StateManager.filterRules);
+        StateManager.updateFilterNode(group.id, { enabled: !(group.enabled !== false) });
+        Persistence.saveFilters(StateManager.filterTree);
       });
-      div.appendChild(toggleBtn);
+      actions.appendChild(toggleBtn);
 
       // Delete
       const delBtn = document.createElement('button');
       delBtn.className = 'delete-btn';
       delBtn.textContent = '✕';
-      delBtn.title = 'Remove rule';
+      delBtn.title = 'Remove this group';
       delBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        StateManager.removeFilterRule(rule.id);
-        Persistence.saveFilters(StateManager.filterRules);
+        StateManager.removeFilterNode(group.id);
+        Persistence.saveFilters(StateManager.filterTree);
       });
-      div.appendChild(delBtn);
-
-      this._rulesList.appendChild(div);
+      actions.appendChild(delBtn);
     }
+
+    header.appendChild(actions);
+    return header;
   }
 
-  _truncate(str, max) {
-    if (!str) return '';
-    return str.length > max ? str.slice(0, max) + '…' : str;
+  /* ── Build rule DOM ──────────────────────────────── */
+
+  _buildRule(rule) {
+    const div = document.createElement('div');
+    div.className = 'rule' + (rule.enabled === false ? ' disabled-node' : '');
+    div.dataset.id = rule.id;
+
+    // Column select
+    const colSel = document.createElement('select');
+    colSel.className = 'col-select';
+    colSel.title = 'Column';
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = 'Column…';
+    colSel.appendChild(emptyOpt);
+    for (const h of StateManager.headers) {
+      const opt = document.createElement('option');
+      opt.value = h;
+      opt.textContent = h;
+      if (h === rule.column) opt.selected = true;
+      colSel.appendChild(opt);
+    }
+    colSel.addEventListener('change', () => {
+      StateManager.updateFilterNode(rule.id, { column: colSel.value });
+      Persistence.saveFilters(StateManager.filterTree);
+    });
+    div.appendChild(colSel);
+
+    // Operator select
+    const opSel = document.createElement('select');
+    opSel.className = 'op-select';
+    opSel.title = 'Operator';
+    for (const op of FilterEngine.OPERATORS) {
+      const opt = document.createElement('option');
+      opt.value = op.value;
+      opt.textContent = op.label;
+      if (op.value === rule.operator) opt.selected = true;
+      opSel.appendChild(opt);
+    }
+    opSel.addEventListener('change', () => {
+      StateManager.updateFilterNode(rule.id, { operator: opSel.value });
+      Persistence.saveFilters(StateManager.filterTree);
+      // Toggle value input visibility
+      const noVal = opSel.value === 'is-empty' || opSel.value === 'not-empty';
+      valInput.style.display = noVal ? 'none' : '';
+    });
+    div.appendChild(opSel);
+
+    // Value input
+    const noVal = rule.operator === 'is-empty' || rule.operator === 'not-empty';
+    const valInput = document.createElement('input');
+    valInput.type = 'text';
+    valInput.className = 'val-input';
+    valInput.placeholder = 'Value…';
+    valInput.value = rule.value || '';
+    valInput.style.display = noVal ? 'none' : '';
+    let _debounce = null;
+    valInput.addEventListener('input', () => {
+      clearTimeout(_debounce);
+      _debounce = setTimeout(() => {
+        StateManager.updateFilterNode(rule.id, { value: valInput.value });
+        Persistence.saveFilters(StateManager.filterTree);
+      }, 300);
+    });
+    valInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        clearTimeout(_debounce);
+        StateManager.updateFilterNode(rule.id, { value: valInput.value });
+        Persistence.saveFilters(StateManager.filterTree);
+      }
+    });
+    div.appendChild(valInput);
+
+    // Toggle enabled
+    const toggleBtn = document.createElement('button');
+    toggleBtn.className = 'icon-btn';
+    toggleBtn.textContent = rule.enabled === false ? '○' : '●';
+    toggleBtn.title = rule.enabled === false ? 'Enable rule' : 'Disable rule';
+    toggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      StateManager.updateFilterNode(rule.id, { enabled: !(rule.enabled !== false) });
+      Persistence.saveFilters(StateManager.filterTree);
+    });
+    div.appendChild(toggleBtn);
+
+    // Delete
+    const delBtn = document.createElement('button');
+    delBtn.className = 'icon-btn delete-btn';
+    delBtn.textContent = '✕';
+    delBtn.title = 'Remove rule';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      StateManager.removeFilterNode(rule.id);
+      Persistence.saveFilters(StateManager.filterTree);
+    });
+    div.appendChild(delBtn);
+
+    return div;
   }
 }
 

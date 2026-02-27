@@ -2,8 +2,6 @@ import { EventBus } from '../services/event-bus.js';
 import { StateManager } from '../services/state-manager.js';
 import { FilterEngine } from '../services/filter-engine.js';
 import { Persistence } from '../services/persistence.js';
-import { uid } from '../utils/dom-utils.js';
-import { escapeHtml } from '../utils/dom-utils.js';
 
 const template = document.createElement('template');
 template.innerHTML = `
@@ -439,17 +437,25 @@ class RowFilterDialog extends HTMLElement {
   }
 
   _addFilter(column, value, mode, operator) {
-    const rule = {
-      id: uid(),
+    const needsVal = operator !== 'is-empty' && operator !== 'not-empty';
+    const rule = FilterEngine.createRule(
       column,
       operator,
-      value: this._needsValue(operator) ? value : '',
-      mode,
-      enabled: true
-    };
+      needsVal ? value : ''
+    );
 
-    StateManager.addFilterRule(rule);
-    Persistence.saveFilters(StateManager.filterRules);
+    if (mode === 'exclude') {
+      // Wrap in a NOT group so the rule is negated
+      const notGroup = FilterEngine.createGroup('AND');
+      notGroup.negate = true;
+      notGroup.children.push(rule);
+      StateManager.addFilterNode(notGroup, 'root');
+    } else {
+      // Include: add rule directly to root AND group
+      StateManager.addFilterNode(rule, 'root');
+    }
+
+    Persistence.saveFilters(StateManager.filterTree);
   }
 }
 

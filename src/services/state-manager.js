@@ -1,4 +1,5 @@
 import { EventBus } from './event-bus.js';
+import { FilterEngine } from './filter-engine.js';
 
 /**
  * Central application state store.
@@ -18,7 +19,7 @@ class StateManagerClass {
     /** @type {string} */ this.searchQuery = '';
     /** @type {boolean} */ this.highlightOnlyMode = false;
     /** @type {'asc'|'desc'|null} */ this.sortOrder = null;
-    /** @type {Object[]} */ this.filterRules = [];
+    /** @type {Object} */ this.filterTree = FilterEngine.createRootGroup();
     /** @type {Set<number>} */ this.bookmarks = new Set();
   }
 
@@ -115,24 +116,28 @@ class StateManagerClass {
     EventBus.emit('sort-changed');
   }
 
-  setFilterRules(rules) {
-    this.filterRules = [...rules];
-    EventBus.emit('filters-changed', this.filterRules);
+  /** Replace the entire filter tree. */
+  setFilterTree(tree) {
+    this.filterTree = tree || FilterEngine.createRootGroup();
+    EventBus.emit('filters-changed', this.filterTree);
   }
 
-  addFilterRule(rule) {
-    this.filterRules.push(rule);
-    EventBus.emit('filters-changed', this.filterRules);
+  /** Add a node (rule or group) to a parent group (default: root). */
+  addFilterNode(node, parentGroupId = 'root') {
+    FilterEngine.addChild(this.filterTree, parentGroupId, node);
+    EventBus.emit('filters-changed', this.filterTree);
   }
 
-  removeFilterRule(id) {
-    this.filterRules = this.filterRules.filter(r => r.id !== id);
-    EventBus.emit('filters-changed', this.filterRules);
+  /** Remove a node by id from the filter tree. */
+  removeFilterNode(id) {
+    FilterEngine.removeNode(this.filterTree, id);
+    EventBus.emit('filters-changed', this.filterTree);
   }
 
-  updateFilterRule(id, updates) {
-    this.filterRules = this.filterRules.map(r => r.id === id ? { ...r, ...updates } : r);
-    EventBus.emit('filters-changed', this.filterRules);
+  /** Update properties of a filter node by id. */
+  updateFilterNode(id, updates) {
+    FilterEngine.updateNode(this.filterTree, id, updates);
+    EventBus.emit('filters-changed', this.filterTree);
   }
 
   toggleBookmark(rowIdx) {
@@ -175,7 +180,7 @@ class StateManagerClass {
     this.searchQuery = '';
     this.highlightOnlyMode = false;
     this.sortOrder = null;
-    this.filterRules = [];
+    this.filterTree = FilterEngine.createRootGroup();
     this.bookmarks = new Set();
     EventBus.emit('state-cleared');
   }
